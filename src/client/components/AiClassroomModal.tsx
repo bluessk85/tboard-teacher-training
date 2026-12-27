@@ -28,6 +28,7 @@ const BOARD_ASK_EXAMPLES = [
 
 type FeedbackScope = { sectionId: string | null; tone: AiFeedbackTone; onlyUncommented: boolean; customPrompt?: string };
 type FeedbackResume = { scope: FeedbackScope; ids: string[]; total: number; unavailable: number };
+type FeedbackProgress = { total: number; generated: number; remaining: number; unavailable: number; phase: "running" | "done" | "paused" };
 
 type DraftRow = AiFeedbackDraft & {
   selected: boolean;
@@ -90,6 +91,7 @@ export function AiClassroomModal({
   const [drafts, setDrafts] = useState<DraftRow[]>([]);
   const [draftScope, setDraftScope] = useState("");
   const [draftBusy, setDraftBusy] = useState(false);
+  const [feedbackProgress, setFeedbackProgress] = useState<FeedbackProgress | null>(null);
   const [feedbackResume, setFeedbackResume] = useState<FeedbackResume | null>(null);
   const draftRun = useRef<AbortController | null>(null);
   useEffect(() => () => draftRun.current?.abort(), []);
@@ -113,6 +115,7 @@ export function AiClassroomModal({
     setAskResult(null);
     setRadar(null);
     setRadarMeta(null);
+    setFeedbackProgress(null);
     setError(null);
     setNotice(null);
   }
@@ -204,6 +207,9 @@ export function AiClassroomModal({
     setError(null);
     setNotice(null);
     setDraftBusy(true);
+    setFeedbackProgress(resume
+      ? { total: feedbackResume!.total, generated: drafts.length, remaining: feedbackResume!.ids.length, unavailable: feedbackResume!.unavailable, phase: "running" }
+      : { total: 0, generated: 0, remaining: 0, unavailable: 0, phase: "running" });
     const controller = new AbortController();
     draftRun.current = controller;
     const scope = feedbackScope;
@@ -230,6 +236,7 @@ export function AiClassroomModal({
           first = false;
           setDraftScope(sections.find((section) => section.id === scope.sectionId)?.title ?? "전체 보드");
           setFeedbackResume(outstanding.length ? { scope, ids: outstanding, total, unavailable } : null);
+          setFeedbackProgress({ total, generated, remaining: outstanding.length, unavailable, phase: "running" });
           setNotice(`대상 ${total}개 중 초안 ${generated}개 생성 · 남은 글 ${outstanding.length}개${unavailable ? ` · 상태 변경 ${unavailable}개` : ""}`);
         },
       });
@@ -237,10 +244,12 @@ export function AiClassroomModal({
       outstanding = result.outstanding;
       unavailable = result.unavailable;
       setFeedbackResume(outstanding.length ? { scope, ids: outstanding, total, unavailable } : null);
-      setNotice(`대상 ${total}개 중 초안 ${generated}개 생성 완료.${outstanding.length ? ` 누락 ${outstanding.length}개는 이어서 생성할 수 있어요.` : ""}${unavailable ? ` 상태가 바뀐 글 ${unavailable}개는 제외했어요.` : ""} 확인한 댓글만 선택해 주세요.`);
+      setFeedbackProgress({ total, generated, remaining: outstanding.length, unavailable, phase: outstanding.length || unavailable ? "paused" : "done" });
+      setNotice(`대상 ${total}개 중 초안 ${generated}개 생성${outstanding.length || unavailable ? "." : " 완료."}${outstanding.length ? ` 누락 ${outstanding.length}개는 이어서 생성할 수 있어요.` : ""}${unavailable ? ` 상태가 바뀐 글 ${unavailable}개는 제외했어요.` : ""} 확인한 댓글만 선택해 주세요.`);
     } catch (err) {
       if (controller.signal.aborted) return;
       if (outstanding.length) setFeedbackResume({ scope, ids: outstanding, total, unavailable });
+      setFeedbackProgress({ total, generated, remaining: outstanding.length, unavailable, phase: "paused" });
       setError(friendlyAiError(err, "개별 피드백 초안 생성에 실패했습니다."));
       if (generated) setNotice(`이미 만든 초안 ${generated}개는 보존했어요. 남은 글 ${outstanding.length}개는 이어서 생성할 수 있어요.`);
     } finally {
@@ -482,7 +491,24 @@ export function AiClassroomModal({
         ) : null}
 
         {tab !== "ask" && error ? <p className="ai-inline-error" role="alert">{error}</p> : null}
-        {notice ? <p className="ai-inline-ok" role="status">{notice}</p> : null}
+        {tab === "feedback" && feedbackProgress ? (
+          <div className="ai-inline-ok ai-feedback-progress" role="status">
+            <div className="ai-feedback-progress-head">
+              <strong>{feedbackProgress.phase === "running"
+                ? feedbackProgress.total ? "다음 글의 초안 작성 중…" : "대상 게시물 확인 중…"
+                : feedbackProgress.phase === "done" ? "초안 생성 완료" : "초안 결과 확인 필요"}</strong>
+              <span>{feedbackProgress.total ? `${feedbackProgress.generated} / ${feedbackProgress.total}개` : "대상 확인 중"}</span>
+            </div>
+            <div className={`ai-feedback-progress-track${!feedbackProgress.total && feedbackProgress.phase === "running" ? " is-indeterminate" : ""}`}
+              role="progressbar" aria-label="피드백 생성 진행률" aria-valuemin={0}
+              aria-valuemax={feedbackProgress.total || 100}
+              aria-valuenow={feedbackProgress.total ? feedbackProgress.generated : undefined}
+              aria-valuetext={feedbackProgress.total ? `${feedbackProgress.generated}개 생성, ${feedbackProgress.remaining}개 남음` : "대상 확인 중"}>
+              <span style={{ width: feedbackProgress.total ? `${Math.min(100, feedbackProgress.generated / feedbackProgress.total * 100)}%` : "30%" }} />
+            </div>
+            <div className="ai-feedback-progress-detail">{notice || "대상 글을 5개씩 처리하며 초안이 나오는 즉시 아래에 추가됩니다."}</div>
+          </div>
+        ) : notice ? <p className="ai-inline-ok" role="status">{notice}</p> : null}
 
         <div className="ai-classroom-body">
           {tab === "ask" ? (

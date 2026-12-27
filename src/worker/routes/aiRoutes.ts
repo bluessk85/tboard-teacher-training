@@ -293,6 +293,7 @@ aiRoutes.post("/admin/boards/:id/ai/feedback-drafts", requireOwner, async (c) =>
       onlyUncommented?: boolean;
       customPrompt?: string;
       postIds?: string[];
+      batchProtocol?: number;
     }>()
     .catch(
       () =>
@@ -302,6 +303,7 @@ aiRoutes.post("/admin/boards/:id/ai/feedback-drafts", requireOwner, async (c) =>
           onlyUncommented?: boolean;
           customPrompt?: string;
           postIds?: string[];
+          batchProtocol?: number;
         },
     );
   const sectionId = typeof body.sectionId === "string" && body.sectionId ? body.sectionId : null;
@@ -327,6 +329,10 @@ aiRoutes.post("/admin/boards/:id/ai/feedback-drafts", requireOwner, async (c) =>
     if (!posts.length) {
       if (explicitIds?.size) return c.json({ drafts: [], model: "", analyzedCount: 0, totalCount: 0, remainingPostIds: [], missingPostIds: [] });
       return c.json({ error: "피드백을 생성할 포스트가 없습니다. 게시 상태·범위·댓글 여부를 확인해 주세요.", code: "no_posts" }, 400);
+    }
+    // Old tabs do not follow remainingPostIds and would report a false completion.
+    if (posts.length > FEEDBACK_BATCH_SIZE && body.batchProtocol !== 1) {
+      return c.json({ error: "이전 버전의 티보드 화면입니다. 페이지를 새로고침(⌘⇧R 또는 Ctrl+Shift+R)한 뒤 다시 요청해 주세요.", code: "feedback_client_outdated" }, 409);
     }
     // Each HTTP request has a small independent batch. The UI continues remaining IDs, preserving prior drafts.
     const batch = posts.slice(0, FEEDBACK_BATCH_SIZE);

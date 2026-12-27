@@ -546,7 +546,7 @@ export const api = {
       `/api/admin/boards/${boardId}/ai/feedback-drafts`,
       {
         method: "POST",
-        body: JSON.stringify(body ?? {}),
+        body: JSON.stringify({ ...body, batchProtocol: 1 }),
         signal,
       },
     ),

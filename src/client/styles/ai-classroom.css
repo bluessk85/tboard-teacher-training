@@ -549,3 +549,20 @@
   text-decoration: underline;
   text-underline-offset: 0.18em;
 }
+
+/* Keep the live counter above the independently scrolling draft list. */
+.ai-feedback-progress { flex-shrink: 0; display: grid; gap: 0.36rem; }
+.ai-feedback-progress-head { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
+.ai-feedback-progress-head > span { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.ai-feedback-progress-track { height: 0.42rem; overflow: hidden; border-radius: 999px; background: rgba(15,118,110,0.15); }
+.ai-feedback-progress-track > span { display: block; height: 100%; border-radius: inherit; background: var(--accent, #0f766e); transition: width 180ms ease; }
+.ai-feedback-progress-track.is-indeterminate > span { animation: ai-feedback-wait 1.15s ease-in-out infinite alternate; }
+@keyframes ai-feedback-wait { from { transform: translateX(0); } to { transform: translateX(230%); } }
+.ai-feedback-progress-detail { font-size: var(--text-xs, 0.78rem); font-weight: 500; }
+@media (prefers-reduced-motion: reduce) {
+  .ai-feedback-progress-track > span { animation: none !important; transition: none; }
+}
+
+@media (max-width: 640px) {
+  .ai-feedback-progress { position: sticky; top: 0; z-index: 2; background: var(--surface, #f0fdfa); border: 1px solid var(--border, #d1e9e4); }
+}
