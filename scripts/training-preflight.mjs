@@ -1,7 +1,7 @@
 import { readFileSync, readdirSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 // Local-only checks. Never authenticates to Cloudflare, reads secrets or writes to remote resources.
-const mode = process.argv.includes('--configured') ? 'configured' : 'template';
+const mode = process.argv.includes('--local') ? 'local' : process.argv.includes('--configured') ? 'configured' : 'template';
 const config = JSON.parse(readFileSync('wrangler.jsonc','utf8').split(/\r?\n/).filter(s=>!s.trimStart().startsWith('//')).join('\n'));
 const errors=[];const need=(condition,msg)=>{if(!condition)errors.push(msg)};
 const name=(s)=>typeof s==='string'&&/^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$/.test(s);
@@ -11,7 +11,8 @@ const by=(xs,k)=>xs?.find(x=>x.binding===k);
 const db=by(config.d1_databases,'DB'),r2=by(config.r2_buckets,'MEDIA'),session=by(config.kv_namespaces,'SESSIONS'),oauth=by(config.kv_namespaces,'OAUTH_KV'),media=by(config.kv_namespaces,'MEDIA_KV');
 need(config.workers_dev===false&&config.preview_urls===false&&!config.route&&!(config.routes?.length),'첫 배포는 workers.dev/preview_urls 비활성, 사용자 지정 라우트 없음');
 need(!config.account_id&&!config.env,'원본 account_id 및 다른 환경 설정을 복사하지 않음');
-need(config.assets?.binding==='ASSETS' && config.ai?.binding==='AI','ASSETS, AI 바인딩 확인');
+need(config.assets?.binding==='ASSETS' && (mode==='local' ? !config.ai : config.ai?.binding==='AI'),'ASSETS, AI mode check');
+need(mode==='local' ? config.name==='training-local-only' && config.d1_databases?.[0]?.database_id==='11111111-1111-4111-8111-111111111111' && config.r2_buckets?.[0]?.bucket_name==='training-local-bucket' : config.name!=='training-local-only','Local-only configuration must not deploy remotely');
 need(db&&r2&&session&&oauth&&media&&config.kv_namespaces.length===3,'DB, MEDIA, SESSIONS, MEDIA_KV, OAUTH_KV 확인');
 need(session?.id===oauth?.id && session?.id!==media?.id,'세션과 OAuth는 같은 KV, 미디어 KV는 별도');
 need(config.durable_objects?.bindings?.some(x=>x.name==='BOARD_DO')&&config.durable_objects?.bindings?.some(x=>x.name==='DOC_DO'),'Durable Objects 바인딩 보존');

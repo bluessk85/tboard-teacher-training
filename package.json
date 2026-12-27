@@ -9,10 +9,11 @@
     "preview": "npm run build && vite preview",
     "deploy": "node scripts/training-preflight.mjs --configured && npm run build && wrangler deploy",
     "cf-typegen": "wrangler types",
-    "db:migrate:local": "node scripts/training-preflight.mjs --configured && wrangler d1 migrations apply DB --local",
+    "db:migrate:local": "node scripts/training-preflight.mjs --local && wrangler d1 migrations apply DB --local",
     "db:migrate:remote": "node scripts/training-preflight.mjs --configured && wrangler d1 migrations apply DB --remote",
     "hash-password": "node scripts/hash-password.mjs",
-    "check:training": "node scripts/training-preflight.mjs"
+    "check:training": "node scripts/training-preflight.mjs",
+    "prepare:local": "node scripts/training-local.mjs"
   },
   "dependencies": {
     "@cloudflare/workers-oauth-provider": "^0.10.3",

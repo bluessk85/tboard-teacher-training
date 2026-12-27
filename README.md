@@ -96,3 +96,18 @@ Cloudflare D1 대시보드에서 `d1_migrations` 이력과 실제 테이블을 �
 이 저장소의 접근 허용 범위는 진행자가 결정합니다. TBoard 자체 소스 전체를 오픈소스로 공개한다는 의미가 아닙니다. IeumOffice, rhwp, PDF.js, 글꼴 등 제3자 구성 요소의 고지와 라이선스를 유지합니다. [라이선스 및 데이터 검토](TRAINING-LICENSES.md)를 참고하세요. 실습본은 전체 법적 검토나 보안 인증을 받은 제품이 아닙니다.
 
 공식 참고: [D1 마이그레이션](https://developers.cloudflare.com/d1/reference/migrations/), [Workers.dev 주소](https://developers.cloudflare.com/workers/configuration/routing/workers-dev/), [Version URLs](https://developers.cloudflare.com/workers/versions-and-deployments/version-urls/), [Secrets](https://developers.cloudflare.com/workers/configuration/secrets/).
+## 보충: 로컬에서 먼저 실습하는 방법
+
+**권한과 비용:** 개인 GitHub 비공개 저장소에 협업자를 초대하면 읽기 권한뿐 아니라 쓰기 권한도 생깁니다. 참가자가 소스만 사용할 경우, 권리·개인정보 검토 완료 후 지정 커밋의 소스 ZIP을 학교 승인 경로로 받아 자기 컴퓨터에 푸는 방식이 적절합니다. [GitHub 권한 안내](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/repository-access-and-collaboration/permission-levels-for-a-personal-account-repository). R2는 무료 제공량과 별도로 활성화에 구독 등록/checkout이 필요할 수 있습니다. [R2 시작 안내](https://developers.cloudflare.com/r2/get-started/). ChatGPT 유료 구독과 API 결제는 별개입니다. [OpenAI 도움말](https://help.openai.com/en/articles/9039756-managing-billing-for-chatgpt-and-the-api-platform).
+
+진행자에게 받은 실습 소스를 새 로컬 전용 폴더에 풀고 아래 명령을 그 폴더에서 실행합니다. 로컬 환경 준비 명령은 자리표시자를 합성 값으로 바꾸고 AI 바인딩을 제거합니다. 기존 설정과 비밀을 덮어쓰지 않으며 `.dev.vars`에는 로컬 시험용 무작위 값이 생성됩니다. 본인이 로컬 편집기로만 열어 `OWNER_PASSWORD`를 확인해 로그인하고 AI 대화나 화면 공유에 공개하지 않습니다.
+
+```sh
+npm ci
+npm run prepare:local
+npm run check:training -- --local
+npm run db:migrate:local
+npm run dev -- --host 127.0.0.1
+```
+
+브라우저에서 실행 주소를 열어 가상 보드와 글, 이미지 저장 및 새로고침을 확인한 후 종료합니다. D1/R2/KV는 로컬 모의 환경이며 원격 AI는 호출하지 않습니다. 원격 배포와 원격 DB 명령은 로컬 모드의 사전 검사에서 거부됩니다. 원격 실습은 새로운 원본 사본에서 진행하고, 계정과 비용을 확인한 경우에만 참여합니다. 원격 전체 시연이 완료되지 않으면 로컬 실습 또는 진행자 시연에서 마칩니다. [Cloudflare 로컬 데이터 안내](https://developers.cloudflare.com/workers/local-development/local-data/).
