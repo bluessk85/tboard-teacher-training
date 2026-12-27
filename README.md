@@ -1,0 +1,98 @@
+# TBoard 교사연수 실습용 저장소
+
+> 이 저장소는 연수 참가자가 자신의 Cloudflare 계정에서 **독립된 TBoard**를 만들어 보는 실습본입니다. 강사의 운영 서버·학생 게시물·기존 데이터베이스를 복제하지 않습니다. 전체 원격 배포와 새 참가자 계정 재현은 아직 진행자가 확인해야 합니다. 안내서가 완성됐다고 바로 배포하지 마세요.
+
+## 1. 연수 전에 준비할 것
+
+- OpenBot (사용할 AI 서비스의 실습 가능한 유료 구독 계정), GitHub 계정, Cloudflare 계정
+- OpenBot에서 GitHub와 Cloudflare 연결 확인. Cloudflare 연결과 실행 환경의 Wrangler 인증은 별개입니다.
+- Node.js 22 권장, npm, Git. 기존 버전을 지우기보다는 `node -v`, `npm -v`, `git --version`으로 먼저 확인하세요.
+- 저장소는 비공개입니다. 진행자가 안내한 계정과 접근 범위로만 사용하세요. 저장소의 주소만 안다고 파일을 읽을 수 있는 것은 아닙니다. 참가자별 접근 권한은 진행자가 확인합니다.
+- [교사연수 실습 웹슬라이드](https://sonssam-ai-workshop.bluesskssk.workers.dev/tboard-practice) · [사전 준비](https://sonssam-ai-workshop.bluesskssk.workers.dev/prepare)
+
+## 2. 나만의 작업 사본 만들기
+
+진행자가 지정한 커밋을 **새 폴더**에 체크아웃하고 원본 저장소에는 푸시하지 않습니다. OpenBot에서 작업 폴더, 커밋, 프로젝트가 사용하는 Node/npm 버전, 설치 출처와 대상 계정을 먼저 확인합니다. 가급적 실습 기준 커밋을 사용하세요. `npm ci`는 프로젝트의 잠금 파일을 사용하며 인터넷 접속 및 패키지 설치가 필요합니다. 실행 전 설치 계획을 확인하세요.
+
+```sh
+npm run check:training
+npm ci
+node -v
+npm -v
+npx wrangler --version
+npx wrangler whoami
+```
+
+첫 번째 명령은 의존성 설치 없이 템플릿을 확인합니다. `whoami`는 로그인 대상 계정을 확인하는 명령이며, 인증이 필요할 경우 교사가 직접 브라우저에서 인증합니다. 토큰을 프롬프트에 쓰지 마세요. 여기서 대상이 다르면 멈춥니다.
+
+## 3. Cloudflare 자원 4개를 새로 준비하기
+
+| 구분 | 내 새 자원 | 설정의 바인딩 |
+| --- | --- | --- |
+| D1 데이터베이스 | 빈 DB 1개 | `DB` |
+| R2 저장 공간 | 빈 비공개 버킷 1개 | `MEDIA` |
+| KV 1 | 새 세션 KV | `SESSIONS`, `OAUTH_KV` (같은 ID) |
+| KV 2 | 새 미디어 KV | `MEDIA_KV` (별도 ID) |
+
+Worker 이름과 요청 제한 ID도 고유해야 합니다. 기존 DB·R2·KV를 재사용하지 않고, 동명이거나 권한이 불확실하면 중단합니다. 계정·자원 이름과 ID를 자신의 로컬 기록에서 대조하세요. ID는 비밀번호가 아니지만 불필요하게 공유할 필요가 없습니다.
+
+## 4. 설정 파일 바꾸기
+
+`wrangler.jsonc`에는 `REPLACE_WITH_...` 자리표시자가 있습니다. 별도 작업 사본에서만 교체합니다.
+
+| 항목 | 값 |
+| --- | --- |
+| `name` | 본인의 새 Worker 이름 |
+| D1 `database_name`, `database_id` | 본인의 빈 DB 이름과 UUID |
+| R2 `bucket_name` | 본인의 새 버킷 이름 |
+| `SESSIONS`, `OAUTH_KV`의 `id` | 동일한 새 세션 KV ID |
+| `MEDIA_KV`의 `id` | 별도의 새 미디어 KV ID |
+| `AUTH_RATE_LIMITER.namespace_id` | 계정 안에서 충돌이 없는 양의 정수 문자열 |
+| `workers_dev`, `preview_urls` | **처음에는 둘 다 false** |
+
+`ASSETS`, `AI`, `BOARD_DO`, `DOC_DO`, Durable Objects 마이그레이션은 유지합니다. 기존 강사 계정 ID, 운영 주소, `.dev.vars`, 토큰, 비밀번호, 실사용 데이터를 복사하지 않습니다. `vars`에 비밀을 넣지 않습니다. 이전 `npm run check:*`는 본 실습 스냅샷에 포함되지 않은 개발 전용 테스트를 가리켰으므로 제거했습니다.
+
+```sh
+npm run check:training -- --configured
+```
+
+이는 자리표시자, 형식, 바인딩, 공개 주소 차단, 숨김파일만 점검합니다. **계정의 실제 소유권·원격 자원 충돌·쓰기 권한은 증명하지 않습니다.** OpenBot의 변경 요약을 Cloudflare 대시보드와 직접 대조하세요.
+
+## 5. D1 마이그레이션 및 빌드
+
+진행자가 본인 계정과 빈 DB를 확인한 뒤에만 진행합니다. 프로젝트 기준 SQL 파일은 18개입니다. `0008` 파일 두 개는 각각 별개의 이력입니다. 오류/부분 적용 시 자동 재시도하거나 이력을 수동으로 성공 처리하지 않습니다.
+
+```sh
+# 먼저 읽기 전용으로 대상과 미적용 목록 확인
+npx wrangler d1 migrations list DB --remote
+# 진행자 확인 후에만, 정확한 새 DB에 적용
+npm run db:migrate:remote
+# 적용 후 다시 목록 확인
+npx wrangler d1 migrations list DB --remote
+# 빌드 (원격 게시가 아님)
+npm run build
+```
+
+Cloudflare D1 대시보드에서 `d1_migrations` 이력과 실제 테이블을 확인합니다. 그 다음 `dist`의 파일 수·개별 크기·숨김파일과 생성 설정을 확인합니다. 시험 기준 빌드는 25 MiB 미만의 최대 자산을 만들었으나, 버전마다 다시 확인해야 합니다. 무료 플랜 한도·요금·계정 제한은 최신 Cloudflare 문서와 대시보드에서 확인합니다. 외부 AI를 호출하는 기능은 실제 요청/비용이 발생할 수 있습니다. 실습에는 합성 자료만 사용합니다.
+
+## 6. 최초 배포는 비공개, 그 후 비밀 직접 입력 (진행자 검증 후)
+
+이 단계부터는 **전체 원격 시연이 확인된 경우에만** 진행합니다. 첫 업로드 전에 `workers_dev: false`, `preview_urls: false`, 사용자 지정 도메인/라우트 없음, 정확한 새 계정과 네 자원, 승인된 정책을 대조합니다. `npm run deploy`는 구성 점검과 빌드 후 Worker에 실제 배포합니다. 이 명령은 미리 실행하거나 타인 Worker를 대상으로 하지 않습니다.
+
+1. 진행자 승인 후 `npm run deploy`. 첫 배포 후 대시보드에서 대상과 바인딩, 공개·미리보기 주소 비활성 상태를 확인합니다.
+2. 본인이 Cloudflare 대시보드 → Worker → Settings → Variables and Secrets에서 **Secret**으로 `SESSION_SECRET`과 `OWNER_PASSWORD`를 입력합니다. 강력하고 서로 다른 값을 사용합니다. 값은 AI 대화·코드·Git·공유 화면에 넣지 마세요. `OWNER_PASSWORD_HASH`를 함께 입력하지 않는 실습 기준이며, 별도 해시 사용 시 우선순위를 확인합니다.
+3. 두 비밀이 등록된 사실만 확인합니다. 실제 값은 표시하지 않습니다. 진행자가 주소 공개의 필요성과 접근 통제를 확인할 때까지 두 URL을 꺼 둡니다.
+4. 필요한 경우 진행자 승인 후 Cloudflare Access 등 접근 통제 또는 별도 시험 URL을 구성합니다. 공개 URL은 누구나 접근 가능하다는 전제에서 **합성 데이터만** 사용합니다. 브라우저 로그인 실패 시 즉시 비활성화하고 원인을 확인합니다. 대시보드에서만 설정을 바꾸면 다음 Wrangler 배포 때 덮어쓸 수 있으므로 승인된 구성도 일치시킵니다.
+
+## 7. 결과 검증과 MCP 연결 (선택)
+
+- 시험 URL → 올바른 비밀번호/틀린 비밀번호 → 새 시험 보드 → 글 저장 → 새로고침 → 보기/참여 링크를 별도 브라우저 프로필에서 시험 → 이미지 → 로그아웃을 실제 확인합니다.
+- AI 기능은 비용·데이터 전달 범위·바인딩을 확인한 뒤에만 합성 자료로 시험합니다. 보드 글이나 댓글이 모델 입력에 포함될 수 있습니다.
+- MCP는 본인의 주소와 별도 권한으로 연결합니다. 토큰은 OpenBot의 인증 설정에만 직접 입력합니다. 먼저 읽기 전용 도구 목록과 합성 게시물 조회를 확인하고, 쓰기는 별도 승인 후 시험합니다. 실습 학생 실명·상담 정보는 넣지 않습니다.
+- 오류가 발생하면 자동 재배포/재시도/삭제하지 말고, **현재 단계, 오류 문구, 대상 이름, 다음 확인 한 가지**를 기록합니다. 비밀·개인 데이터는 제외합니다.
+
+## 공유·라이선스
+
+이 저장소의 접근 허용 범위는 진행자가 결정합니다. TBoard 자체 소스 전체를 오픈소스로 공개한다는 의미가 아닙니다. IeumOffice, rhwp, PDF.js, 글꼴 등 제3자 구성 요소의 고지와 라이선스를 유지합니다. [라이선스 및 데이터 검토](TRAINING-LICENSES.md)를 참고하세요. 실습본은 전체 법적 검토나 보안 인증을 받은 제품이 아닙니다.
+
+공식 참고: [D1 마이그레이션](https://developers.cloudflare.com/d1/reference/migrations/), [Workers.dev 주소](https://developers.cloudflare.com/workers/configuration/routing/workers-dev/), [Version URLs](https://developers.cloudflare.com/workers/versions-and-deployments/version-urls/), [Secrets](https://developers.cloudflare.com/workers/configuration/secrets/).
