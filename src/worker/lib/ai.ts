@@ -15,13 +15,9 @@ const BOARD_ANSWER_FALLBACK = "@cf/meta/llama-4-scout-17b-16e-instruct";
 // Leave room for the system prompt and output within the fallback's 131k-token context.
 const BOARD_FALLBACK_INPUT_BYTES = 120 * 1024;
 
-const DEFAULT_MODEL_CHAIN = [
-  "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
-  BOARD_ANSWER_MODEL,
-  "@cf/meta/llama-3.1-8b-instruct",
-] as const;
-
-const MODEL_TIMEOUT_MS = 22_000;
+// Gemma 4 A4B is the proven board-analysis model and lower-cost default.
+// Scout is a bounded fallback; no paid-only model or third provider is called.
+export const FEEDBACK_BATCH_SIZE = 5;
 
 const KOREAN_STYLE_RULES = [
   "문체 규칙:",
@@ -53,18 +49,8 @@ function withTimeout<T>(promise: Promise<T>, ms: number, label: string, onTimeou
 const VALID_FORMATS = new Set<string>(BOARD_FORMATS.map((f) => f.id));
 const VALID_THEME_VALUES = new Set<string>(BOARD_THEMES.map((t) => t.value));
 
-export function resolveAiModels(env: Pick<Env, "AI_MODEL">): string[] {
-  const list: string[] = [];
-  const custom = env.AI_MODEL?.trim();
-  if (custom) list.push(custom);
-  for (const m of DEFAULT_MODEL_CHAIN) {
-    if (!list.includes(m)) list.push(m);
-  }
-  return list;
-}
-
-export function primaryAiModel(env: Pick<Env, "AI_MODEL">): string {
-  return resolveAiModels(env)[0] ?? DEFAULT_MODEL_CHAIN[0];
+export function primaryAiModel(_env: Pick<Env, "AI_MODEL">): string {
+  return BOARD_ANSWER_MODEL;
 }
 
 function extractTextFromAiResult(result: unknown): string {
@@ -72,6 +58,7 @@ function extractTextFromAiResult(result: unknown): string {
   if (!result || typeof result !== "object") return "";
   const rec = result as Record<string, unknown>;
   if (typeof rec.response === "string") return rec.response;
+  if (rec.response && typeof rec.response === "object" && !Array.isArray(rec.response)) return JSON.stringify(rec.response);
   if (Array.isArray(rec.choices)) {
     const first = rec.choices[0] as Record<string, unknown> | undefined;
     const msg = first?.message as Record<string, unknown> | undefined;
@@ -79,6 +66,7 @@ function extractTextFromAiResult(result: unknown): string {
     if (typeof first?.text === "string") return first.text;
   }
   if (typeof rec.result === "string") return rec.result;
+  if (rec.result && typeof rec.result === "object" && !Array.isArray(rec.result)) return extractTextFromAiResult(rec.result);
   return "";
 }
 
@@ -111,58 +99,6 @@ function extractJsonObject(raw: string): Record<string, unknown> | null {
     .replace(/,\s*([}\]])/g, "$1")
     .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, "");
   return tryParseJsonObject(repaired);
-}
-
-async function runWorkersAiJson(
-  env: Pick<Env, "AI" | "AI_MODEL">,
-  systemPrompt: string,
-  userPrompt: string,
-  opts?: { maxTokens?: number; temperature?: number },
-): Promise<{ data: Record<string, unknown>; model: string }> {
-  if (!env.AI) {
-    throw new Error("Cloudflare Workers AI 바인딩이 설정되어 있지 않습니다.");
-  }
-  const models = resolveAiModels(env);
-  let lastError: unknown = null;
-
-  for (const model of models) {
-    try {
-      const raw = await withTimeout(
-        (
-          env.AI as unknown as {
-            run: (
-              m: string,
-              input: {
-                messages: { role: "system" | "user"; content: string }[];
-                max_tokens?: number;
-                temperature?: number;
-              },
-            ) => Promise<unknown>;
-          }
-        ).run(model, {
-          messages: [
-            { role: "system", content: systemPrompt },
-            { role: "user", content: userPrompt },
-          ],
-          max_tokens: opts?.maxTokens ?? 1100,
-          temperature: opts?.temperature ?? 0.45,
-        }),
-        MODEL_TIMEOUT_MS,
-        model,
-      );
-      const text = extractTextFromAiResult(raw);
-      const parsed = extractJsonObject(text);
-      if (parsed) {
-        return { data: parsed, model };
-      }
-      lastError = new Error(`모델(${model})이 올바른 JSON을 반환하지 않았습니다.`);
-    } catch (err) {
-      lastError = err;
-    }
-  }
-  throw lastError instanceof Error
-    ? lastError
-    : new Error("AI 응답 생성에 실패했습니다. 잠시 후 다시 시도해 주세요.");
 }
 
 function polishKoreanText(raw: string, preserveNewlines = false): string {
@@ -238,12 +174,10 @@ function summarizePostsForPrompt(posts: Post[], bodyLimit: number): string {
   return JSON.stringify(posts.map((post) => postData(post, bodyLimit)));
 }
 
-type BoardAiErrorCode = "ai_quota_exhausted" | "ai_timeout" | "ai_busy" | "ai_invalid_response" | "ai_provider_failed";
+type BoardAiErrorCode = "ai_quota_exhausted" | "ai_timeout" | "ai_busy" | "ai_invalid_response" | "ai_provider_failed" | "ai_paid_plan_required" | "ai_input_too_large";
 
 export class BoardAiError extends Error {
-  constructor(readonly code: BoardAiErrorCode) {
-    super(code);
-  }
+  constructor(readonly code: BoardAiErrorCode) { super(code); }
 }
 
 function boardAiError(err: unknown, timedOut: boolean): BoardAiError {
@@ -251,29 +185,38 @@ function boardAiError(err: unknown, timedOut: boolean): BoardAiError {
   if (timedOut) return new BoardAiError("ai_timeout");
   const providerCode = err && typeof err === "object" && "code" in err ? String(err.code) : "";
   const message = err instanceof Error ? err.message : "";
-  const code = providerCode || message.match(/^[^\d]*\b(3007|3036|3040)\b/)?.[1];
+  const code = `${providerCode} ${message}`.match(/\b(3006|3007|3008|3036|3040|5035)\b/)?.[1];
   if (code === "3036") return new BoardAiError("ai_quota_exhausted");
-  if (code === "3007") return new BoardAiError("ai_timeout");
+  if (code === "5035") return new BoardAiError("ai_paid_plan_required");
+  if (code === "3006") return new BoardAiError("ai_input_too_large");
+  if (code === "3007" || code === "3008") return new BoardAiError("ai_timeout");
   if (code === "3040") return new BoardAiError("ai_busy");
+  if (/JSON Mode couldn't be met/i.test(message)) return new BoardAiError("ai_invalid_response");
   return new BoardAiError("ai_provider_failed");
 }
 
-async function runBoardAiJson(ai: Ai, kind: "ask" | "radar", systemPrompt: string, userPrompt: string) {
+type AiTask = "ask" | "radar" | "design" | "hint" | "feedback";
+const TASK_TIMEOUTS: Record<AiTask, [number, number]> = {
+  ask: [30_000, 18_000], radar: [30_000, 18_000], design: [28_000, 18_000],
+  hint: [15_000, 12_000], feedback: [28_000, 16_000],
+};
+
+async function runStructuredAiJson(
+  ai: Ai | undefined, kind: AiTask, systemPrompt: string, userPrompt: string,
+  options: { maxTokens: number; temperature: number; valid: (data: Record<string, unknown>) => boolean },
+) {
+  if (!ai) throw new BoardAiError("ai_provider_failed");
   const inputBytes = new TextEncoder().encode(userPrompt).byteLength;
   if (inputBytes > MAX_BOARD_INPUT_BYTES) throw new AiBoardInputTooLarge();
   const models = inputBytes <= BOARD_FALLBACK_INPUT_BYTES
-    ? [BOARD_ANSWER_MODEL, BOARD_ANSWER_FALLBACK] as const
-    : [BOARD_ANSWER_MODEL] as const;
-  const maxTokens = kind === "radar" ? 1050 : 2000;
-  const temperature = kind === "radar" ? 0.35 : 0.25;
-  const messages = [
-    { role: "system" as const, content: systemPrompt },
-    { role: "user" as const, content: userPrompt },
-  ];
+    ? [BOARD_ANSWER_MODEL, BOARD_ANSWER_FALLBACK] as const : [BOARD_ANSWER_MODEL] as const;
+  const { maxTokens, temperature, valid } = options;
+  const messages = [{ role: "system" as const, content: systemPrompt }, { role: "user" as const, content: userPrompt }];
   let lastError = new BoardAiError("ai_provider_failed");
   for (const model of models) {
     const primary = model === BOARD_ANSWER_MODEL;
     const controller = new AbortController();
+    const started = Date.now();
     try {
       const pending: Promise<unknown> = primary
         ? ai.run(BOARD_ANSWER_MODEL, {
@@ -281,26 +224,35 @@ async function runBoardAiJson(ai: Ai, kind: "ask" | "radar", systemPrompt: strin
             chat_template_kwargs: { enable_thinking: false },
             response_format: { type: "json_object" },
           }, { signal: controller.signal })
-        : ai.run(BOARD_ANSWER_FALLBACK, {
-            messages, temperature, max_tokens: maxTokens,
-          }, { signal: controller.signal });
-      const raw = await withTimeout(pending, primary ? 30_000 : 18_000, model, () => controller.abort());
+        : ai.run(BOARD_ANSWER_FALLBACK, { messages, temperature, max_tokens: maxTokens }, { signal: controller.signal });
+      const raw = await withTimeout(pending, TASK_TIMEOUTS[kind][primary ? 0 : 1], model, () => controller.abort());
       const data = extractJsonObject(extractTextFromAiResult(raw));
-      const valid = data && (kind === "ask"
-        ? (data.answer === null || typeof data.answer === "string") && Array.isArray(data.sources)
-        : typeof data.summary === "string" && Array.isArray(data.clusters) &&
-          Array.isArray(data.misconceptions) && Array.isArray(data.spotlights));
-      if (!data || !valid) {
-        throw new BoardAiError("ai_invalid_response");
-      }
+      if (!data || !valid(data)) throw new BoardAiError("ai_invalid_response");
+      const usage = raw && typeof raw === "object" && "usage" in raw && raw.usage && typeof raw.usage === "object"
+        ? raw.usage as Record<string, unknown> : {};
+      console.info(`tboard.ai.${kind} success`, { model, attempt: primary ? "primary" : "fallback", ms: Date.now() - started,
+        inputBytes, maxTokens, promptTokens: typeof usage.prompt_tokens === "number" ? usage.prompt_tokens : undefined,
+        completionTokens: typeof usage.completion_tokens === "number" ? usage.completion_tokens : undefined,
+        neurons: typeof usage.neurons === "number" ? usage.neurons : undefined });
       return { data, model };
     } catch (err) {
       lastError = boardAiError(err, controller.signal.aborted);
-      console.warn(`tboard.ai.${kind} model failed`, { attempt: primary ? "primary" : "fallback", code: lastError.code });
-      if (lastError.code === "ai_quota_exhausted") break;
+      console.warn(`tboard.ai.${kind} model failed`, { model, attempt: primary ? "primary" : "fallback", code: lastError.code, ms: Date.now() - started, inputBytes, maxTokens });
+      // Account-level limits and oversized inputs won't benefit from another paid inference.
+      if (["ai_quota_exhausted", "ai_paid_plan_required", "ai_input_too_large"].includes(lastError.code)) break;
     }
   }
   throw lastError;
+}
+
+function runBoardAiJson(ai: Ai, kind: "ask" | "radar", systemPrompt: string, userPrompt: string) {
+  return runStructuredAiJson(ai, kind, systemPrompt, userPrompt, {
+    maxTokens: kind === "radar" ? 1050 : 2000,
+    temperature: kind === "radar" ? 0.35 : 0.25,
+    valid: (data) => kind === "ask"
+      ? (data.answer === null || typeof data.answer === "string") && Array.isArray(data.sources)
+      : typeof data.summary === "string" && Array.isArray(data.clusters) && Array.isArray(data.misconceptions) && Array.isArray(data.spotlights),
+  });
 }
 
 export async function generateBoardAnswer(
@@ -368,9 +320,11 @@ export async function generateLessonDesign(
 
   const userPrompt = `<수업_요청>\n${safePrompt}\n</수업_요청>\n위 요청에 맞춰 실제 한국 교실에서 바로 쓸 수 있는 자연스러운 한국어 JSON 객체 하나만 답하세요.`;
 
-  const { data, model } = await runWorkersAiJson(env, systemPrompt, userPrompt, {
-    maxTokens: 1000,
-    temperature: 0.45,
+  const { data, model } = await runStructuredAiJson(env.AI, "design", systemPrompt, userPrompt, {
+    maxTokens: 1000, temperature: 0.4,
+    valid: (data) => typeof data.title === "string" && !!data.title.trim() && typeof data.description === "string" &&
+      Array.isArray(data.sections) && Array.isArray(data.rubric) && !!data.guidePost && typeof data.guidePost === "object" &&
+      typeof (data.guidePost as Record<string, unknown>).body === "string",
   });
 
   const rawFormat = typeof data.format === "string" ? data.format.trim() : "columns";
@@ -445,9 +399,9 @@ export async function generateStudentHint(
     "초안을 보고 정답을 대신 쓰지 말고, 스스로 문장을 풍성하게 만들도록 돕는 자연스러운 한국어 JSON 객체 하나만 답하세요.",
   ].join("\n");
 
-  const { data, model } = await runWorkersAiJson(env, systemPrompt, userPrompt, {
-    maxTokens: 500,
-    temperature: 0.5,
+  const { data, model } = await runStructuredAiJson(env.AI, "hint", systemPrompt, userPrompt, {
+    maxTokens: 360, temperature: 0.4,
+    valid: (data) => clampStringList(data.questions, 2, 120).length > 0 && typeof data.nextStep === "string" && !!data.nextStep.trim(),
   });
 
   const questions = clampStringList(data.questions, 2, 120);
@@ -586,7 +540,7 @@ export async function generateBulkFeedbackDrafts(
     customPrompt?: string;
   },
 ): Promise<{ drafts: AiFeedbackDraft[]; model: string }> {
-  const targetPosts = ctx.posts.slice(0, 18);
+  const targetPosts = ctx.posts.slice(0, FEEDBACK_BATCH_SIZE);
   const byId = new Map(targetPosts.map((p) => [p.id, p]));
   const teacherNote = clampText(ctx.customPrompt, 260);
 
@@ -631,9 +585,13 @@ export async function generateBulkFeedbackDrafts(
     .filter(Boolean)
     .join("\n");
 
-  const { data, model } = await runWorkersAiJson(env, systemPrompt, userPrompt, {
-    maxTokens: targetPosts.length <= 2 ? 500 : 1800,
-    temperature: 0.5,
+  const { data, model } = await runStructuredAiJson(env.AI, "feedback", systemPrompt, userPrompt, {
+    maxTokens: 220 + 200 * targetPosts.length, temperature: 0.45,
+    valid: (data) => Array.isArray(data.drafts) && data.drafts.some((item) => {
+      if (!item || typeof item !== "object") return false;
+      const obj = item as Record<string, unknown>;
+      return typeof obj.postId === "string" && byId.has(obj.postId) && typeof obj.comment === "string" && !!sanitizeFeedbackComment(obj.comment);
+    }),
   });
 
   const seen = new Set<string>();

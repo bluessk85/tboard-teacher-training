@@ -540,12 +540,14 @@ export const api = {
       customPrompt?: string;
       postIds?: string[];
     },
+    signal?: AbortSignal,
   ) =>
-    request<{ drafts: AiFeedbackDraft[]; model: string; analyzedCount: number; totalCount: number }>(
+    request<{ drafts: AiFeedbackDraft[]; model: string; analyzedCount: number; totalCount: number; remainingPostIds?: string[]; missingPostIds?: string[] }>(
       `/api/admin/boards/${boardId}/ai/feedback-drafts`,
       {
         method: "POST",
         body: JSON.stringify(body ?? {}),
+        signal,
       },
     ),
   aiFeedbackApply: (

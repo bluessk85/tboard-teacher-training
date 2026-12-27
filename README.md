@@ -1,13 +1,13 @@
 # TBoard 교사연수 실습용 저장소
 
-> 이 저장소는 연수 참가자가 자신의 Cloudflare 계정에서 **독립된 TBoard**를 만들어 보는 실습본입니다. 강사의 운영 서버·학생 게시물·기존 데이터베이스를 복제하지 않습니다. 전체 원격 배포와 새 참가자 계정 재현은 아직 진행자가 확인해야 합니다. 안내서가 완성됐다고 바로 배포하지 마세요.
+> 이 저장소는 연수 참가자가 자신의 Cloudflare 계정에서 **독립된 TBoard**를 만들어 보는 실습본입니다. 강사의 운영 서버·학생 게시물·기존 데이터베이스를 복제하지 않습니다. **핵심은 OpenBot에 GitHub·Cloudflare를 연결하고 프롬프트로 작업을 맡기는 것입니다.** 각 단계에서 OpenBot이 읽기 조회와 실행 결과를 보고하고 교사는 승인합니다. 계정 인증, 보호된 Secret 설정 등은 안전한 전용 입력 화면에서 본인이 직접 진행합니다. 전체 원격 배포와 새 참가자 계정 재현은 아직 진행자가 확인해야 합니다. 안내서가 완성됐다고 바로 배포하지 마세요.
 
 ## 1. 연수 전에 준비할 것
 
 - OpenBot (사용할 AI 서비스의 실습 가능한 유료 구독 계정), GitHub 계정, Cloudflare 계정
 - OpenBot에서 GitHub와 Cloudflare 연결 확인. Cloudflare 연결과 실행 환경의 Wrangler 인증은 별개입니다.
 - Node.js 22 권장, npm, Git. 기존 버전을 지우기보다는 `node -v`, `npm -v`, `git --version`으로 먼저 확인하세요.
-- 저장소는 비공개입니다. 진행자가 안내한 계정과 접근 범위로만 사용하세요. 저장소의 주소만 안다고 파일을 읽을 수 있는 것은 아닙니다. 참가자별 접근 권한은 진행자가 확인합니다.
+- 저장소는 준비 기간 비공개이며 연수 시 공개를 계획하고 있습니다. 공개 전에 권리와 데이터 안전을 최종 확인합니다. 그 전에는 진행자가 안내한 범위에서만 사용하세요. 저장소의 주소만 안다고 파일을 읽을 수 있는 것은 아닙니다. 참가자별 접근 권한은 진행자가 확인합니다.
 - [교사연수 실습 웹슬라이드](https://sonssam-ai-workshop.bluesskssk.workers.dev/tboard-practice) · [사전 준비](https://sonssam-ai-workshop.bluesskssk.workers.dev/prepare)
 
 ## 2. 나만의 작업 사본 만들기
@@ -80,7 +80,7 @@ Cloudflare D1 대시보드에서 `d1_migrations` 이력과 실제 테이블을 �
 이 단계부터는 **전체 원격 시연이 확인된 경우에만** 진행합니다. 첫 업로드 전에 `workers_dev: false`, `preview_urls: false`, 사용자 지정 도메인/라우트 없음, 정확한 새 계정과 네 자원, 승인된 정책을 대조합니다. `npm run deploy`는 구성 점검과 빌드 후 Worker에 실제 배포합니다. 이 명령은 미리 실행하거나 타인 Worker를 대상으로 하지 않습니다.
 
 1. 진행자 승인 후 `npm run deploy`. 첫 배포 후 대시보드에서 대상과 바인딩, 공개·미리보기 주소 비활성 상태를 확인합니다.
-2. 본인이 Cloudflare 대시보드 → Worker → Settings → Variables and Secrets에서 **Secret**으로 `SESSION_SECRET`과 `OWNER_PASSWORD`를 입력합니다. 강력하고 서로 다른 값을 사용합니다. 값은 AI 대화·코드·Git·공유 화면에 넣지 마세요. `OWNER_PASSWORD_HASH`를 함께 입력하지 않는 실습 기준이며, 별도 해시 사용 시 우선순위를 확인합니다.
+2. 보호된 Secret 입력 기능이 검증된 경우 본인이 해당 화면에서, 아니면 Cloudflare 대시보드 → Worker → Settings → Variables and Secrets에서 **Secret**으로 `SESSION_SECRET`과 `OWNER_PASSWORD`를 입력합니다. 강력하고 서로 다른 값을 사용합니다. 값은 AI 대화·코드·Git·공유 화면에 넣지 마세요. `OWNER_PASSWORD_HASH`를 함께 입력하지 않는 실습 기준이며, 별도 해시 사용 시 우선순위를 확인합니다.
 3. 두 비밀이 등록된 사실만 확인합니다. 실제 값은 표시하지 않습니다. 진행자가 주소 공개의 필요성과 접근 통제를 확인할 때까지 두 URL을 꺼 둡니다.
 4. 필요한 경우 진행자 승인 후 Cloudflare Access 등 접근 통제 또는 별도 시험 URL을 구성합니다. 공개 URL은 누구나 접근 가능하다는 전제에서 **합성 데이터만** 사용합니다. 브라우저 로그인 실패 시 즉시 비활성화하고 원인을 확인합니다. 대시보드에서만 설정을 바꾸면 다음 Wrangler 배포 때 덮어쓸 수 있으므로 승인된 구성도 일치시킵니다.
 

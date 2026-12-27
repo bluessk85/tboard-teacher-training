@@ -1,4 +1,4 @@
-import { useRef, useState, type RefObject } from "react";
+import { useEffect, useRef, useState, type RefObject } from "react";
 import type { Section } from "@shared/types";
 import type {
   AiBoardAnswerResponse,
@@ -24,6 +24,9 @@ const BOARD_ASK_EXAMPLES = [
   ["토론 질문 만들기", "이 글들을 참고해서 다음 수업에서 던질 질문 3개를 뽑아 줘"],
   ["결과보고 초안", "이 보드의 활동을 3문장 결과보고 초안으로 써 줘"],
 ] as const;
+
+type FeedbackScope = { sectionId: string | null; tone: AiFeedbackTone; onlyUncommented: boolean; customPrompt?: string };
+type FeedbackResume = { scope: FeedbackScope; ids: string[]; total: number };
 
 type DraftRow = AiFeedbackDraft & {
   selected: boolean;
@@ -86,6 +89,9 @@ export function AiClassroomModal({
   const [drafts, setDrafts] = useState<DraftRow[]>([]);
   const [draftScope, setDraftScope] = useState("");
   const [draftBusy, setDraftBusy] = useState(false);
+  const [feedbackResume, setFeedbackResume] = useState<FeedbackResume | null>(null);
+  const draftRun = useRef<AbortController | null>(null);
+  useEffect(() => () => draftRun.current?.abort(), []);
   const [applyBusy, setApplyBusy] = useState(false);
   const [rowBusyId, setRowBusyId] = useState<string | null>(null);
 
@@ -187,26 +193,57 @@ export function AiClassroomModal({
     }
   }
 
-  async function runFeedbackDrafts() {
+  const feedbackScope: FeedbackScope = { sectionId: sectionId || null, tone, onlyUncommented,
+    customPrompt: feedbackPrompt.trim() || undefined };
+  const canResume = !!feedbackResume && feedbackResume.ids.length > 0 &&
+    JSON.stringify(feedbackResume.scope) === JSON.stringify(feedbackScope);
+
+  async function runFeedbackDrafts(resume = false) {
+    if (busy || draftRun.current || (resume && !canResume)) return;
     setError(null);
     setNotice(null);
     setDraftBusy(true);
+    const controller = new AbortController();
+    draftRun.current = controller;
+    const scope = feedbackScope;
+    let pending = resume ? feedbackResume!.ids : undefined;
+    let missing: string[] = [];
+    let total = resume ? feedbackResume!.total : 0;
+    let generated = resume ? drafts.length : 0;
+    let first = true;
     try {
-      const res = await api.aiFeedbackDrafts(boardId, {
-        sectionId: sectionId || null,
-        tone,
-        onlyUncommented,
-        customPrompt: feedbackPrompt.trim() || undefined,
-      });
-      setDraftScope(sections.find((section) => section.id === sectionId)?.title ?? "전체 보드");
-      setDrafts(res.drafts.map((d) => ({ ...d, selected: false, itemPrompt: "", applied: false })));
-      setNotice(res.drafts.length
-        ? `대상 ${res.totalCount}개 중 ${res.analyzedCount}개를 읽어 초안 ${res.drafts.length}개를 만들었어요. 확인한 댓글만 선택해 주세요.`
-        : "생성된 피드백 초안이 없습니다. 대상 포스트를 확인해 주세요.");
+      // One click runs up to 12 bounded requests (60 posts); more can continue explicitly.
+      for (let batch = 0; batch < 12; batch++) {
+        const res = await api.aiFeedbackDrafts(boardId, { ...scope, postIds: pending }, controller.signal);
+        if (controller.signal.aborted) return;
+        if (!total) total = res.totalCount;
+        const rows = res.drafts.map((d) => ({ ...d, selected: false, itemPrompt: "", applied: false }));
+        const replace = first && !resume;
+        setDrafts((prev) => replace ? rows : [...prev, ...rows.filter((d) => !prev.some((p) => p.postId === d.postId))]);
+        generated += rows.length;
+        first = false;
+        setDraftScope(sections.find((section) => section.id === scope.sectionId)?.title ?? "전체 보드");
+        missing.push(...(res.missingPostIds ?? []));
+        pending = res.remainingPostIds ?? [];
+        setFeedbackResume({ scope, ids: [...new Set([...pending, ...missing])], total });
+        setNotice(`대상 ${total}개 중 초안 ${generated}개 생성 · 남은 글 ${pending.length + missing.length}개`);
+        if (!pending.length) break;
+      }
+      if (controller.signal.aborted) return;
+      const outstanding = [...new Set([...(pending ?? []), ...missing])];
+      setFeedbackResume(outstanding.length ? { scope, ids: outstanding, total } : null);
+      setNotice(outstanding.length
+        ? `초안 ${generated}개를 만들었어요. 누락·남은 글 ${outstanding.length}개는 이어서 생성할 수 있어요. 확인한 댓글만 선택해 주세요.`
+        : `초안 ${generated}개를 만들었어요. 확인한 댓글만 선택해 주세요.`);
     } catch (err) {
+      if (controller.signal.aborted) return;
+      const outstanding = [...new Set([...(pending ?? []), ...missing])];
+      if (outstanding.length) setFeedbackResume({ scope, ids: outstanding, total });
       setError(friendlyAiError(err, "개별 피드백 초안 생성에 실패했습니다."));
+      if (generated) setNotice(`이미 만든 초안 ${generated}개는 보존했어요. 남은 글은 다시 생성할 수 있어요.`);
     } finally {
-      setDraftBusy(false);
+      if (draftRun.current === controller) draftRun.current = null;
+      if (!controller.signal.aborted) setDraftBusy(false);
     }
   }
 
@@ -374,6 +411,7 @@ export function AiClassroomModal({
               <>
                 <select
                   aria-label="피드백 톤"
+                  disabled={busy}
                   value={tone}
                   onChange={(e) => setTone(e.target.value as AiFeedbackTone)}
                 >
@@ -385,6 +423,7 @@ export function AiClassroomModal({
                   <input
                     type="checkbox"
                     checked={onlyUncommented}
+                    disabled={busy}
                     onChange={(e) => setOnlyUncommented(e.target.checked)}
                   />
                   <span>댓글 없는 글만</span>
@@ -397,6 +436,8 @@ export function AiClassroomModal({
                 >
                   {draftBusy ? "초안 작성 중…" : "개별 피드백 초안 만들기"}
                 </button>
+                {canResume ? <button type="button" className="btn secondary" disabled={busy}
+                  onClick={() => void runFeedbackDrafts(true)}>남은 {feedbackResume!.ids.length}개 이어서 생성</button> : null}
               </>
             ) : null}
           </div>
@@ -429,6 +470,7 @@ export function AiClassroomModal({
                   key={chip}
                   type="button"
                   className="ai-example-chip"
+                  disabled={draftBusy}
                   onClick={() => setFeedbackPrompt(chip)}
                 >
                   {chip}

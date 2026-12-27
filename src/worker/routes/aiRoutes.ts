@@ -7,6 +7,7 @@ import {
   BoardAiError,
   generateBoardAnswer,
   generateBulkFeedbackDrafts,
+  FEEDBACK_BATCH_SIZE,
   generateClassroomRadar,
   generateLessonDesign,
   generateStudentHint,
@@ -25,6 +26,10 @@ function boardAiFailure(c: Context<AppEnv>, { code }: BoardAiError) {
   switch (code) {
     case "ai_quota_exhausted":
       return c.json({ code, error: "오늘의 Cloudflare AI 무료 사용량을 모두 썼어요. 한국 시간 오전 9시 이후에 다시 요청해 주세요." }, 429);
+    case "ai_paid_plan_required":
+      return c.json({ code, error: "이 AI 모델은 유료 Workers 요금제가 필요해요. 요금제를 변경하지 않고 요청을 중단했습니다." }, 403);
+    case "ai_input_too_large":
+      return c.json({ code, error: "AI가 읽을 범위가 너무 커요. 글 또는 섹션을 좁혀 주세요." }, 413);
     case "ai_timeout":
       return c.json({ code, error: "AI 분석 시간이 초과됐어요. 다시 요청하거나 읽을 범위를 좁혀 보세요." }, 504);
     case "ai_busy":
@@ -97,13 +102,9 @@ aiRoutes.post("/boards/:slug/ai/hint", requireOwner, async (c) => {
     });
     return c.json({ hint, model });
   } catch (err) {
-    return c.json(
-      {
-        error: err instanceof Error ? err.message : "AI 힌트 생성에 실패했습니다.",
-        code: "ai_failed",
-      },
-      502,
-    );
+    if (err instanceof BoardAiError) return boardAiFailure(c, err);
+    if (err instanceof AiBoardInputTooLarge) return boardAiFailure(c, new BoardAiError("ai_input_too_large"));
+    return boardAiFailure(c, new BoardAiError("ai_provider_failed"));
   }
 });
 
@@ -131,13 +132,9 @@ aiRoutes.post("/admin/ai/design-board", requireOwner, async (c) => {
       design = out.design;
       model = out.model;
     } catch (err) {
-      return c.json(
-        {
-          error: err instanceof Error ? err.message : "수업 보드 설계에 실패했습니다.",
-          code: "ai_failed",
-        },
-        502,
-      );
+      if (err instanceof BoardAiError) return boardAiFailure(c, err);
+      if (err instanceof AiBoardInputTooLarge) return boardAiFailure(c, new BoardAiError("ai_input_too_large"));
+      return boardAiFailure(c, new BoardAiError("ai_provider_failed"));
     }
   }
 
@@ -286,13 +283,8 @@ aiRoutes.post("/admin/boards/:id/ai/feedback-drafts", requireOwner, async (c) =>
   const boardId = c.req.param("id") || "";
   if (!boardId) return c.json({ error: "Not found" }, 404);
   const repo = new BoardRepo(c.env.DB);
-  const snapshot = await repo.getSnapshot(boardId, {
-    isOwner: true,
-    authorKey: c.get("authorKey"),
-    canWrite: true,
-    canComment: true,
-  });
-  if (!snapshot) return c.json({ error: "Not found" }, 404);
+  const board = await repo.getBoardById(boardId);
+  if (!board) return c.json({ error: "Not found" }, 404);
 
   const body = await c.req
     .json<{
@@ -321,43 +313,36 @@ aiRoutes.post("/admin/boards/:id/ai/feedback-drafts", requireOwner, async (c) =>
     ? new Set(body.postIds.filter((id): id is string => typeof id === "string" && id.trim().length > 0))
     : null;
 
-  const posts = snapshot.posts.filter((p) => {
-    if (p.status !== "published" || p.position?.hidden) return false;
-    if (explicitIds && explicitIds.size > 0) return explicitIds.has(p.id);
-    if (sectionId && p.sectionId !== sectionId) return false;
-    if (onlyUncommented && (p.comments?.length ?? 0) > 0) return false;
-    return true;
-  });
-
-  if (posts.length === 0) {
-    return c.json(
-      {
-        error: onlyUncommented
-          ? "댓글이 없는 포스트가 없습니다. '댓글 없는 글만' 체크를 풀고 다시 시도해 주세요."
-          : "피드백을 생성할 포스트가 없습니다.",
-        code: "no_posts",
-      },
-      400,
-    );
-  }
-
   try {
+    // Read only posts and existing comments needed for this request, not the whole board snapshot.
+    let posts = (await repo.listPosts(boardId, false)).filter((p) =>
+      p.status === "published" && !p.position?.hidden && (!explicitIds || explicitIds.has(p.id)) &&
+      (!sectionId || p.sectionId === sectionId),
+    );
+    if (onlyUncommented && posts.length) {
+      const comments = await repo.listComments(posts.map((p) => p.id));
+      const commented = new Set(comments.map((comment) => comment.postId));
+      posts = posts.filter((post) => !commented.has(post.id));
+    }
+    if (!posts.length) {
+      return c.json({ error: "피드백을 생성할 포스트가 없습니다. 게시 상태·범위·댓글 여부를 확인해 주세요.", code: "no_posts" }, 400);
+    }
+    // Each HTTP request has a small independent batch. The UI continues remaining IDs, preserving prior drafts.
+    const batch = posts.slice(0, FEEDBACK_BATCH_SIZE);
     const { drafts, model } = await generateBulkFeedbackDrafts(c.env, {
-      boardTitle: snapshot.board.title,
-      boardDescription: snapshot.board.description,
-      tone,
-      posts,
+      boardTitle: board.title, boardDescription: board.description, tone, posts: batch,
       customPrompt: customPrompt || undefined,
     });
-    return c.json({ drafts, model, analyzedCount: Math.min(posts.length, 18), totalCount: posts.length });
+    const generated = new Set(drafts.map((draft) => draft.postId));
+    return c.json({ drafts, model, analyzedCount: batch.length, totalCount: posts.length,
+      remainingPostIds: posts.slice(batch.length).map((post) => post.id),
+      missingPostIds: batch.filter((post) => !generated.has(post.id)).map((post) => post.id),
+    });
   } catch (err) {
-    return c.json(
-      {
-        error: err instanceof Error ? err.message : "개별 피드백 초안 생성에 실패했습니다.",
-        code: "ai_failed",
-      },
-      502,
-    );
+    if (err instanceof BoardAiError) return boardAiFailure(c, err);
+    if (err instanceof AiBoardInputTooLarge) return boardAiFailure(c, new BoardAiError("ai_input_too_large"));
+    console.warn("tboard.ai.feedback board read failed");
+    return c.json({ error: "보드 자료를 읽지 못했어요. 잠시 뒤 다시 요청해 주세요.", code: "board_read_failed" }, 502);
   }
 });
 
