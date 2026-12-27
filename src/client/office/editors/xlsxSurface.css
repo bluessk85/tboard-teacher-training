@@ -1,0 +1,21 @@
+.office-xlsx{min-width:0;min-height:0;display:flex;flex:1;flex-direction:column;gap:6px;color:var(--ink)}
+.office-xlsx-controls,.office-xlsx-jump,.office-xlsx-paging,.office-xlsx-controls label{display:flex;align-items:center;gap:5px;flex-wrap:wrap}
+.office-xlsx-controls{padding:6px 10px;background:var(--surface);font-size:.84rem;gap:6px 12px}
+.office-xlsx-controls output{color:var(--muted);font-variant-numeric:tabular-nums}
+.office-xlsx-controls select{max-width:min(180px,55vw);text-overflow:ellipsis}
+.office-xlsx-controls :is(button,input,select){min-height:29px}
+.office-xlsx-scroll{width:100%;min-height:0;flex:1;overflow:auto;background:#fff}
+.office-xlsx table{border-collapse:separate;border-spacing:0;table-layout:fixed;width:max-content;min-width:100%}
+.office-xlsx :is(td,th){padding:0;border-right:1px solid #d6dee0;border-bottom:1px solid #d6dee0}
+.office-xlsx th{height:30px;min-width:46px;background:#eaf3f1;color:#314b48;font-size:.75rem}
+.office-xlsx thead th{position:sticky;top:0;z-index:1}
+.office-xlsx tbody th{position:sticky;left:0;z-index:1;padding-inline:4px}
+.office-xlsx td{min-width:112px;background:white}
+.office-xlsx td.office-xlsx-locked{background:#edf1f1}
+.office-xlsx td input{width:100%;min-width:112px;max-width:180px;height:34px;border:0;background:transparent;color:#182d2d;display:block;padding:6px;font-size:.86rem}
+.office-xlsx td input[data-kind="number"]{text-align:end}
+.office-xlsx td input:focus-visible{outline:2px solid #0f766e;outline-offset:-2px}
+.office-xlsx td input[readonly]{color:#506761}
+.office-xlsx-note,.office-xlsx-error{font-size:.77rem;margin:0;padding:3px 10px}
+.office-xlsx-note{color:var(--muted)}
+.office-xlsx-error{color:#922921}

@@ -1,0 +1,148 @@
+/* Board format refinements: columns, grid/stream sections, rows/timeline. */
+
+/* Keep the per-column write action visible instead of hover-only. */
+.columns-layout .col-head .col-add {
+  opacity: 1 !important;
+}
+
+/* Section title + quick add sit on one line in grid and stream. */
+.section-head-action {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-width: 0;
+}
+.section-head-action:empty {
+  display: none;
+}
+.section-head-action > .sec-head-row {
+  flex: 1;
+  min-width: 0;
+}
+.grid-layout .section-head-action {
+  margin-bottom: 0.85rem;
+}
+.grid-layout .section-head-action > .sec-head-row {
+  margin-bottom: 0;
+}
+.format-section-add {
+  appearance: none;
+  flex: 0 0 auto;
+  display: inline-grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  min-width: 2rem;
+  min-height: 2rem;
+  padding: 0;
+  border: 1px dashed rgba(15, 118, 110, 0.4);
+  border-radius: 9px;
+  background: rgba(255, 253, 249, 0.72);
+  color: var(--accent);
+  font: inherit;
+  font-size: 1.25rem;
+  font-weight: 650;
+  line-height: 1;
+  cursor: pointer;
+  transition:
+    border-color 0.15s ease,
+    background 0.15s ease,
+    color 0.15s ease;
+}
+.format-section-add:hover {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.format-section-add:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+/* The line lives inside the full-width track, not the visible scrollport. */
+.timeline .track {
+  width: max-content;
+  min-width: 100%;
+}
+.timeline .track > .line {
+  top: 5px;
+}
+.timeline .dnd-track.horizontal {
+  gap: 2.75rem;
+}
+
+/* Compact insert action in the gap between two timeline cards. */
+.timeline-insert-add {
+  position: absolute;
+  z-index: 3;
+  left: calc(100% + 0.4375rem);
+  top: 50%;
+  transform: translateY(-50%);
+  display: none;
+  place-items: center;
+  width: 1.875rem;
+  height: 1.875rem;
+  min-width: 1.875rem;
+  min-height: 1.875rem;
+  padding: 0;
+  border: 1px dashed rgba(15, 118, 110, 0.45);
+  border-radius: 999px;
+  background: var(--paper, #fffdf9);
+  color: var(--accent);
+  font: inherit;
+  font-size: 1.15rem;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+  opacity: 0;
+  transition:
+    opacity 0.15s ease,
+    border-color 0.15s ease,
+    background 0.15s ease;
+}
+.timeline-insert-add::after {
+  content: "";
+  position: absolute;
+  inset: -0.5rem;
+}
+.timeline .dnd-item .timeline-insert-add {
+  display: grid;
+}
+.timeline .node:hover .timeline-insert-add,
+.timeline .node:focus-within .timeline-insert-add,
+.timeline-insert-add:focus-visible {
+  opacity: 1;
+}
+.timeline-insert-add:hover {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+.timeline-insert-add:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+.timeline .dnd-track > .dnd-item:last-of-type .timeline-insert-add {
+  display: none;
+}
+
+@media (hover: none), (pointer: coarse) {
+  .timeline-insert-add {
+    opacity: 0.9;
+  }
+}
+
+@media (max-width: 800px) {
+  .format-section-add {
+    width: 2.5rem;
+    height: 2.5rem;
+    min-width: 2.5rem;
+    min-height: 2.5rem;
+  }
+}
+
+@media print {
+  .format-section-add,
+  .timeline-insert-add {
+    display: none !important;
+  }
+}

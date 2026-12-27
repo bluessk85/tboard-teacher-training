@@ -1,0 +1,17 @@
+.native-wb-overlay{position:fixed;inset:0;z-index:30000;background:#fff;color:#15253b;display:flex;flex-direction:column;font:14px system-ui,sans-serif}
+.native-wb-top{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:9px 14px;border-bottom:1px solid #dce4ed;background:#f8fafc}
+.native-wb-top strong{font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:30vw}
+.native-wb-spacer{flex:1}.native-wb-overlay button,.native-wb-file{border:1px solid #bdc9d7;background:white;color:#172a41;border-radius:6px;min-height:32px;padding:6px 11px;cursor:pointer;font:inherit}
+.native-wb-overlay button:disabled,.native-wb-file:has(input:disabled){opacity:.55;cursor:not-allowed}
+.native-wb-overlay button.native-wb-save{background:#234f8f;color:white;border-color:#234f8f;font-weight:700}
+.native-wb-file{position:relative}.native-wb-file input{position:absolute;left:0;top:0;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);opacity:0;pointer-events:none}
+.native-wb-file:focus-within{outline:2px solid #3471c8}
+.native-wb-status{display:flex;gap:9px;align-items:center;flex-wrap:wrap;padding:5px 14px;background:#eaf2fa;font-size:13px;min-height:36px}
+.native-wb-status a{font-weight:700;text-decoration:underline;color:#234f8f}
+.native-wb-note{padding:3px 14px;font-size:11px;background:#fff;color:#566579;border-bottom:1px solid #dce4ed}
+.native-wb-overlay iframe{width:100%;flex:1;min-height:0;border:0}.native-wb-loading{margin:auto}
+@media(max-width:640px){.native-wb-top{gap:5px;padding:6px}.native-wb-top strong{max-width:50vw}.native-wb-top button,.native-wb-file{font-size:12px;min-height:30px;padding:5px}.native-wb-spacer{display:none}}
+
+.native-wb-top{position:relative;z-index:20}
+.native-wb-top .office-mcp{position:relative}
+.native-wb-top .office-mcp-popover,.native-wb-top .office-mcp-job{z-index:30020}

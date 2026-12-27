@@ -1,0 +1,2 @@
+/* The actual IeumOffice ribbon stays intact; only unsupported desktop actions are disabled. */
+button[disabled]{cursor:not-allowed}

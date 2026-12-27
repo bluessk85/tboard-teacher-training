@@ -1,0 +1,1 @@
+import{b as a}from"./worker-BJ0wdp1P.js";import{i as o}from"./PDFButton-B5kZGJRe.js";const t=[595.28,841.89];async function n(){const r=await o.create();return r.addPage(t),a.Buffer.from(await r.save())}export{n as blankPdfBuffer};

@@ -1,0 +1,101 @@
+/* Wall: stable row-major masonry; sections stay opt-in per board setting. */
+/* Override legacy CSS multicol on the shared dnd-track container. */
+.wall .dnd-track.vertical {
+  column-width: auto;
+  column-count: 1;
+  column-gap: 0;
+}
+
+.wall .wall-masonry {
+  display: flex;
+  flex-direction: row;
+  align-items: flex-start;
+  gap: 1rem;
+  width: 100%;
+  min-width: 0;
+}
+
+.wall .wall-masonry-col {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+/* Legacy wall rules target .wall .dnd-item; keep cards block-sized in lanes. */
+.wall .wall-masonry .dnd-item {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  margin: 0;
+  box-sizing: border-box;
+  break-inside: avoid;
+  -webkit-column-break-inside: avoid;
+  page-break-inside: avoid;
+}
+
+.wall .wall-masonry .post-card {
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.wall .dnd-section + .dnd-section {
+  margin-top: 1.6rem;
+}
+
+.wall .wall-section {
+  min-width: 0;
+}
+
+.wall .wall-section-head {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.75rem;
+}
+
+.wall .wall-section-head-row {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+}
+
+.wall .wall-section-head .wall-section-add {
+  flex: 0 0 auto;
+  width: 2.2rem;
+  height: 2.2rem;
+  border-radius: 10px;
+  font-size: 1.15rem;
+}
+
+.wall .wall-add-section-btn {
+  margin-top: 1.25rem;
+}
+
+@media (max-width: 560px) {
+  .wall .wall-masonry,
+  .wall .wall-masonry-col {
+    gap: 0.75rem;
+  }
+}
+
+@media print {
+  .wall .wall-masonry,
+  .wall .wall-masonry-col {
+    display: block;
+    width: 100%;
+  }
+
+  .wall .wall-masonry .dnd-item {
+    margin: 0 0 0.75rem;
+    break-inside: auto;
+    page-break-inside: auto;
+  }
+
+  .wall .wall-section-add,
+  .wall .wall-add-section-btn {
+    display: none !important;
+  }
+}

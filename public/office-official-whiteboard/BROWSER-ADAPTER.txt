@@ -1,0 +1,33 @@
+Source: signed IeumOffice.app 0.14.4 release, native whiteboard renderer.
+The original React/SVG editor, styles (embedded original Pretendard font) and WASM engine execute in an opaque sandbox.
+Adaptations: relative import.meta URL for classic JS, WASM bytes supplied to initializer,
+browser-only preload bridge with file selection, native ZIP save and PNG export (bridge also supports SVG bytes).
+Desktop IPC, PDF import/export, native printing, clipboard-copy, local history and AI disabled;
+no network connections. TBoard's parent handles explicit snapshot saves only.
+Original asset hashes appear in tools/official-whiteboard/prepare.py output.
+Licenses/third-party notices: ../office-official-slides/LICENSE.txt,
+../office-official-slides/NOTICE.txt, ../office-official-slides/Pretendard-OFL.txt, ../office-official-slides/LICENSE-UNICODE.txt,
+../office-official-slides/THIRD-PARTY-NOTICES.txt (same signed suite).
+
+Collaboration: the native session is minimally patched for globally unique add IDs,
+deterministic blank board/page IDs, change capture and native archive rebasing.
+Independent page/object/resource changes merge by ID. Changes to the same object
+(or same title/page), if different, stop syncing in that participant, preserve the
+local document and expose an explicit download; no silent last-writer overwrite.
+Native undo/redo snapshots rebase peer edits. Undo is local-session only.
+Existing Board DO broadcasts revision notification only; authorized HTTP reads
+and R2 CAS writes remain the sole persistence path. Changes are debounced 1.2s,
+conditional read avoids transferring unchanged archives, no new storage binding.
+Browser limits: whole archived snapshots up to 8MB; edits sync after a committed
+action, not every pointer move; no cursor presence or character-level coediting.
+Standalone private board creation (/dashboard?create=whiteboard) uses an unguessable
+random slug, existing TBoard sharing controls and standard view/edit link semantics.
+
+MCP: owner-only discovery + separate explicit opt-in + per-request approval.
+Shared live frames allow only element.list (bounded page elements); both native
+bridge and parent reject element.add/update_text. A peer revision invalidates
+staged reads immediately. "AI 사본 편집" explicitly clones the actual native
+archive into a new detached frame, closes the former MCP lease, and disables all
+shared storage. Only this detached personal copy can approve native add/update.
+No R2 PUT, shared autosave, or automatic download from detached MCP operations.
+Downloading an edited copy remains explicit, and reopening/closing revokes lease.

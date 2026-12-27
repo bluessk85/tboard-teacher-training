@@ -1,0 +1,3 @@
+/office-official-pdf/*
+  Access-Control-Allow-Origin: *
+  Cross-Origin-Resource-Policy: cross-origin

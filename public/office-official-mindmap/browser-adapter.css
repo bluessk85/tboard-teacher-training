@@ -1,0 +1,11 @@
+/* The actual desktop renderer and layout remain unchanged; hide explicitly
+   unsupported native actions so they do not pretend to be functional. */
+.autosave-toggle,[data-quick-print="root"],[data-action="make-from-document"],[data-export="pdf"],.mm-export-menu [role="menuitem"]:not([data-export]){display:none!important}
+.ribbon-body{overflow-x:auto}
+[data-tboard-map-busy]{pointer-events:none;opacity:.65}
+
+/* Native drag is available on every non-root topic. Show it without extra toolbar rows. */
+me-tpc:not(me-root > me-tpc){cursor:grab}
+me-tpc:not(me-root > me-tpc):active{cursor:grabbing}
+me-tpc #input-box, #input-box{cursor:text}
+me-root > me-tpc:has(.insert-preview.in.show){outline:2px solid #2563eb;outline-offset:3px}

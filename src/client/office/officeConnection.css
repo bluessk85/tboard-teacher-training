@@ -1,0 +1,5 @@
+.office-connection-info{display:flex;align-items:center;gap:6px 10px;flex-wrap:wrap;max-width:100%}
+.office-connection-info details{max-width:100%}
+.office-connection-info summary{cursor:pointer}
+.office-connection-info code{font-size:.78rem;margin-right:6px;overflow-wrap:anywhere;user-select:all}
+.office-connection-info button{padding:4px 8px;border:1px solid currentColor;border-radius:6px;background:transparent;color:inherit;cursor:pointer}

@@ -1,0 +1,2 @@
+/* Browser support limits: never present unavailable desktop controls as active. */
+.wb-checkbox:has(input[title="데스크톱 전용 기능 — TBoard에서 지원하지 않음"]),.wb-rail-pdf-btn,button[aria-label="그림으로 복사"],button[aria-label^="인쇄"],button[title="데스크톱 전용 기능 — TBoard에서 지원하지 않음"] { display:none!important; }

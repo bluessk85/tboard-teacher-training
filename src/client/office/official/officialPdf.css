@@ -1,0 +1,5 @@
+.office-pdf-native {height:calc(100dvh - 48px);display:flex;flex-direction:column;min-height:0;background:#fff}
+.office-pdf-native iframe {width:100%;flex:1;border:0;min-height:0}
+.office-pdf-message {padding:5px 12px;font-size:13px;border-bottom:1px solid #ddd;color:#475569}
+.office-pdf-empty {flex:1;display:grid;align-content:center;justify-items:center;gap:8px;padding:24px;text-align:center;color:#334155}
+.office-pdf-empty h1{font-size:28px;font-weight:700;margin:0}

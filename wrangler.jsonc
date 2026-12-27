@@ -1,0 +1,91 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "REPLACE_WITH_UNIQUE_WORKER_NAME",
+  "main": "src/worker/index.ts",
+  "compatibility_date": "2026-07-17",
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "assets": {
+    "not_found_handling": "single-page-application",
+    "binding": "ASSETS",
+    // Board/embed shells need Worker first so OG meta can be injected for crawlers
+    "run_worker_first": [
+      "/api/*",
+      "/mcp",
+      "/mcp/*",
+      "/oauth",
+      "/oauth/*",
+      "/.well-known",
+      "/.well-known/*",
+      "/b",
+      "/b/*",
+      "/embed",
+      "/embed/*"
+    ]
+  },
+  "observability": {
+    "enabled": true,
+    "head_sampling_rate": 1
+  },
+  "vars": {
+    "APP_NAME": "TBoard"
+  },
+  "ai": {
+    "binding": "AI"
+  },
+  "ratelimits": [
+    {
+      "name": "AUTH_RATE_LIMITER",
+      // 배포 금지: 먼저 본인 Cloudflare 계정에서 충돌하지 않는 숫자 문자열로 교체하세요.
+      "namespace_id": "REPLACE_WITH_UNIQUE_NUMERIC_ID",
+      "simple": {
+        "limit": 10,
+        "period": 60
+      }
+    }
+  ],
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "REPLACE_WITH_NEW_D1_NAME",
+      "database_id": "REPLACE_WITH_NEW_D1_ID",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "r2_buckets": [{ "binding": "MEDIA", "bucket_name": "REPLACE_WITH_NEW_BUCKET" }],
+  "kv_namespaces": [
+    {
+      "binding": "SESSIONS",
+      "id": "REPLACE_WITH_NEW_SESSIONS_KV_ID"
+    },
+    {
+      "binding": "MEDIA_KV",
+      "id": "REPLACE_WITH_NEW_MEDIA_KV_ID"
+    },
+    {
+      "binding": "OAUTH_KV",
+      "id": "REPLACE_WITH_NEW_SESSIONS_KV_ID"
+    }
+  ],
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "BOARD_DO",
+        "class_name": "BoardDurableObject"
+      },
+      {
+        "name": "DOC_DO",
+        "class_name": "DocDurableObject"
+      }
+    ]
+  },
+  "migrations": [
+    {
+      "tag": "v1",
+      "new_sqlite_classes": ["BoardDurableObject"]
+    },
+    {
+      "tag": "v2",
+      "new_sqlite_classes": ["DocDurableObject"]
+    }
+  ]
+}

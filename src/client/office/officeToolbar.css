@@ -1,0 +1,56 @@
+/* Compact office chrome: one toolbar row, controls on demand, canvas gets the rest. */
+.office-editor-shell{display:flex;flex-direction:column;width:100%;height:100dvh;background:#f0f1f2;overflow:hidden}
+.office-editor-titlebar{display:flex;align-items:center;border-bottom:1px solid var(--border);flex:0 0 auto;position:relative;z-index:12;min-height:42px;gap:7px;padding:4px 9px;flex-wrap:nowrap;background:#fafbfc;box-shadow:0 1px 2px #0000000b}
+.office-editor-titlebar>.office-editor-document{flex:1 1 auto;min-width:0}
+.office-editor-document{display:flex;align-items:center;gap:7px;min-width:0;overflow:hidden}
+.office-editor-document strong{display:block;font-size:.84rem;font-weight:650;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#26313c}
+.office-editor-kind{flex:none;font-size:.67rem;line-height:1;border-radius:4px;background:#e8edf2;color:#536579;font-weight:700;padding:4px 5px}
+.office-editor-indicator{flex:none;width:7px;height:7px;border-radius:50%;background:#ba903f;box-shadow:0 0 0 2px #e9ecef}
+.office-editor-indicator.ready{background:#138b6a}
+.office-back,.office-action{display:inline-flex;align-items:center;justify-content:center;gap:5px;width:auto;flex:none;white-space:nowrap;font:inherit;font-size:.76rem;font-weight:650;line-height:1.25;border:1px solid #d6dce0;border-radius:5px;padding:4px 7px;min-height:30px;color:#23313b;background:#fff;cursor:pointer}
+.office-back{font-size:1.05rem;padding:2px 7px;min-width:30px;border:0;background:transparent}
+.office-back:hover,.office-action:hover:not(:disabled){background:#eef3f6}
+.office-action.primary{background:#0f766e;color:#fff;border-color:#0f766e}
+.office-action.primary:hover:not(:disabled){background:#0b655e}
+.office-action:disabled{opacity:.5;cursor:default}
+.office-back:focus-visible,.office-action:focus-visible{outline:2px solid #0f766e;outline-offset:2px}
+.office-editor-actions{display:flex;flex:0 0 auto;flex-wrap:nowrap;gap:4px;margin-left:auto}
+.office-editor-workspace{position:relative;display:flex;flex:1;min-height:0;overflow:hidden}
+.office-editor-status{position:absolute;z-index:10;right:10px;bottom:10px;max-width:min(480px,calc(100% - 20px));padding:6px 10px;border:1px solid #d9e0e3;box-shadow:0 3px 12px #0002;border-radius:6px;background:#fff;color:#46545b;pointer-events:none;font-size:.76rem;opacity:0}
+.office-editor-status[data-alert=true]{opacity:1}
+.office-editor-host{width:100%;height:100%;flex:1;min-height:0;overflow:hidden;background:#d7d7d7}
+.office-editor-host iframe{display:block;width:100%;height:100%;border:0}
+.office-visually-hidden{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap}
+.office-mcp{position:relative;flex:none;padding:0;margin:0;border:0;background:transparent}
+.office-mcp-trigger{border-color:#bdcdd1;color:#325b62;background:#f0f7f6}
+.office-mcp-trigger.connected{border-color:#a9d1c8;background:#e6f5f1;color:#0e6b59}
+.office-mcp-light{width:7px;height:7px;border-radius:50%;background:#728089}
+.office-mcp-trigger.connected .office-mcp-light{background:#118967}
+.office-mcp-trigger small{font-size:.64rem;color:#385a53;padding-left:3px;border-left:1px solid #b2d9ce}
+.office-mcp-popover,.office-mcp-job{position:absolute;top:calc(100% + 8px);right:0;z-index:30;width:min(390px,calc(100vw - 20px));max-height:min(65dvh,520px);overflow:auto;font-size:.85rem;background:#fff;box-shadow:0 8px 30px #12242d29;border:1px solid #d5dde0;border-radius:9px;padding:12px;margin:0}
+.office-mcp-popover-head{display:flex;align-items:center;justify-content:space-between;font-size:.88rem;font-weight:700}
+.office-mcp-popover-head .office-action{border:0;font-size:1.1rem;min-height:24px;padding:0 6px}
+.office-mcp-popover p{margin:8px 0;color:#5d676e;font-size:.79rem;line-height:1.45}
+.office-mcp-popover code{display:block;padding:9px 8px;background:#f1f4f5;color:#243840;border-radius:5px;font-size:.75rem;overflow-wrap:anywhere;user-select:all}
+.office-mcp-message{display:block;font-size:.74rem;color:#52636a;margin-top:8px;line-height:1.5}
+.office-mcp-actions{display:flex;flex-wrap:wrap;margin-top:9px;gap:5px}
+.office-mcp-job{z-index:40;background:#fffaf0;border-color:#e2a753;max-height:50dvh}
+.office-mcp-job p{margin:5px 0;line-height:1.45}
+.office-mcp-job pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:.8rem;max-height:26dvh;overflow:auto;background:#fff;padding:8px;border-radius:5px}
+@media(max-width:680px){
+ .office-editor-titlebar{flex-wrap:wrap;gap:4px;padding:4px 6px}
+ .office-editor-titlebar>.office-editor-document{flex:1 1 calc(100% - 44px)}
+ .office-editor-actions{margin-left:0;flex:1 1 auto;justify-content:flex-start}
+ .office-editor-actions .office-action{font-size:.69rem;padding:4px 5px;min-height:29px}
+ .office-mcp-trigger{font-size:.69rem;padding:4px 6px;min-height:29px}
+}
+
+.office-back{text-decoration:none}
+.office-mcp-popover label{display:flex;align-items:center;gap:6px;margin:8px 0}
+.office-mcp-popover input{margin:0;flex:none}
+
+/* Keep request and recovery feedback visible even when the toolbar wraps. */
+.office-mcp-job{position:fixed;top:54px;right:10px;width:min(440px,calc(100vw - 20px));max-height:calc(100dvh - 70px);z-index:50}
+.office-mcp-approval-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}.office-mcp-countdown{font-size:.73rem;color:#8b4d13;font-weight:700}.office-mcp-job .office-mcp-actions{position:sticky;bottom:0;background:#fffaf0;padding:5px 0}
+.office-mcp-feedback{position:fixed;right:10px;top:54px;max-width:min(420px,calc(100vw - 20px));z-index:44;padding:9px 10px;border:1px solid #a9d1c8;background:#f4fffb;color:#245349;border-radius:7px;box-shadow:0 3px 15px #0002;display:flex;align-items:center;gap:8px;font-size:.79rem;line-height:1.45}.office-mcp-feedback.urgent{background:#fff7e5;border-color:#dbae66;color:#763b08}.office-mcp-feedback button{border:0;background:transparent;cursor:pointer;font-size:1.05rem;color:inherit;padding:2px 7px;flex:none}
+@media(max-width:680px){.office-mcp-job,.office-mcp-feedback{top:88px}.office-mcp-job{max-height:calc(100dvh - 104px)}}

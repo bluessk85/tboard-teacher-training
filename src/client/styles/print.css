@@ -1,0 +1,54 @@
+/*
+ * Print CSS (2.2) — wall|columns|grid|stream|rows|timeline|table.
+ * Quality target: list-layout roots (.wall, .columns-shell/.columns-layout,
+ * .grid-layout, .stream, .rows, .timeline, .table-layout).
+ * Map and sandbox are NOT print-supported (printSupported stays false for them).
+ * No html2canvas / PDF libs — browser window.print() only.
+ */
+@media print {
+  .board-bar,
+  .fab,
+  .add-col-btn,
+  .add-row-btn,
+  .add-row-post-btn,
+  .add-section-btn,
+  .col-add,
+  .columns-nav,
+  .timeline .nav,
+  .modal-backdrop,
+  .modal,
+  .spotlight-layer,
+  .spotlight-stale,
+  .post-focus {
+    display: none !important;
+  }
+
+  .app-shell,
+  .board-page {
+    background: #fff !important;
+    min-height: 0 !important;
+    height: auto !important;
+    overflow: visible !important;
+  }
+
+  .wall,
+  .columns-shell,
+  .columns-layout,
+  .grid-layout,
+  .stream,
+  .rows,
+  .timeline,
+  .table-layout {
+    overflow: visible !important;
+    height: auto !important;
+    max-height: none !important;
+  }
+
+  .col-body,
+  .row-track-wrap,
+  .line-wrap,
+  .table-wrap {
+    overflow: visible !important;
+    max-height: none !important;
+  }
+}

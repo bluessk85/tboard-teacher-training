@@ -1,0 +1,180 @@
+/* Table format: section grouping + column sorting (Track C).
+   Loaded by TableLayout.tsx. Global table chrome stays in styles.css. */
+
+/* --- Sortable column headers ------------------------------------------- */
+.table-layout .th-sort {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  max-width: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  color: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.table-layout .th-sort:hover {
+  color: var(--accent);
+}
+.table-layout .th-sort:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+.table-layout .th-sort-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.table-layout .th-sort-icon {
+  flex: none;
+  font-size: 0.62rem;
+  line-height: 1;
+  opacity: 0.45;
+}
+.table-layout .th-sort:hover .th-sort-icon {
+  opacity: 0.8;
+}
+.table-layout th[aria-sort="ascending"] .th-sort,
+.table-layout th[aria-sort="descending"] .th-sort {
+  color: var(--accent);
+}
+.table-layout th[aria-sort="ascending"] .th-sort-icon,
+.table-layout th[aria-sort="descending"] .th-sort-icon {
+  opacity: 1;
+}
+
+/* --- Active sort chip --------------------------------------------------- */
+.table-sort-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 0.6rem;
+  margin: 0 0 0.55rem;
+  color: var(--muted);
+  font-size: 0.78rem;
+  line-height: 1.4;
+}
+.table-sort-reset {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  min-height: 1.6rem;
+  padding: 0.15rem 0.6rem;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 0.75rem;
+  font-weight: 650;
+  cursor: pointer;
+}
+.table-sort-reset:hover {
+  border-color: var(--accent);
+}
+.table-sort-reset:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+/* --- Section divider rows ---------------------------------------------- */
+.table-layout .table-section-head {
+  padding: 0.55rem 0.8rem;
+  background: var(--accent-soft);
+  border-bottom: 1px solid var(--border);
+  text-align: start;
+  white-space: normal;
+}
+.table-layout .table-section-title {
+  margin-inline-end: 0.45rem;
+  color: var(--ink);
+  font-size: 0.82rem;
+  font-weight: 750;
+  letter-spacing: 0;
+  text-transform: none;
+  overflow-wrap: anywhere;
+}
+.table-layout .table-section-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.35rem;
+  min-height: 1.2rem;
+  margin-inline-end: 0.5rem;
+  padding: 0.05rem 0.4rem;
+  border-radius: 999px;
+  background: rgba(15, 118, 110, 0.16);
+  color: var(--accent);
+  font-size: 0.68rem;
+  font-weight: 750;
+  line-height: 1.2;
+  vertical-align: middle;
+}
+.table-layout .table-section-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  margin-inline-start: 0.25rem;
+  vertical-align: middle;
+}
+.table-layout .table-section-add {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.6rem;
+  height: 1.6rem;
+  padding: 0;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--accent);
+  cursor: pointer;
+}
+.table-layout .table-section-add:hover {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+.table-layout .table-section-add:focus-visible,
+.table-layout .table-section-add-section:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+.table-layout .table-section-add-section {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  min-height: 1.6rem;
+  padding: 0.15rem 0.6rem;
+  border: 1px dashed var(--border-strong);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--accent);
+  font-size: 0.74rem;
+  font-weight: 650;
+  cursor: pointer;
+}
+.table-layout .table-section-add-section:hover {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+/* Keep section rows readable when the table scrolls sideways on phones. */
+@media (max-width: 800px) {
+  .table-layout .table-section-head {
+    padding: 0.5rem 0.6rem;
+  }
+}
+
+@media print {
+  .table-sort-status,
+  .table-layout .th-sort-icon,
+  .table-layout .table-section-actions {
+    display: none !important;
+  }
+}

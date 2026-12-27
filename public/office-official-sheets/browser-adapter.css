@@ -1,0 +1,10 @@
+/* Keep the genuine IeumOffice Sheets ribbon, formula bar, sheet tabs, and grid intact.
+ * Only mark desktop-only controls as disabled clearly. */
+html, body, #root {
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+}
+button[disabled], [aria-disabled="true"] {
+  cursor: not-allowed !important;
+}
