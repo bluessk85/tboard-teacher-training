@@ -8,6 +8,7 @@ import type {
 } from "@shared/aiTypes";
 import { postPermalink } from "@shared/utils";
 import { api } from "../lib/api";
+import { runFeedbackBatches, applyFeedbackBatches } from "../lib/feedbackBatches";
 import { writeClipboard } from "../lib/clipboard";
 import { useModalChrome } from "../lib/useModalChrome";
 import "../styles/ai-classroom.css";
@@ -26,7 +27,7 @@ const BOARD_ASK_EXAMPLES = [
 ] as const;
 
 type FeedbackScope = { sectionId: string | null; tone: AiFeedbackTone; onlyUncommented: boolean; customPrompt?: string };
-type FeedbackResume = { scope: FeedbackScope; ids: string[]; total: number };
+type FeedbackResume = { scope: FeedbackScope; ids: string[]; total: number; unavailable: number };
 
 type DraftRow = AiFeedbackDraft & {
   selected: boolean;
@@ -206,41 +207,42 @@ export function AiClassroomModal({
     const controller = new AbortController();
     draftRun.current = controller;
     const scope = feedbackScope;
-    let pending = resume ? feedbackResume!.ids : undefined;
-    let missing: string[] = [];
+    let outstanding = resume ? feedbackResume!.ids : [];
     let total = resume ? feedbackResume!.total : 0;
+    let unavailable = resume ? feedbackResume!.unavailable : 0;
     let generated = resume ? drafts.length : 0;
     let first = true;
     try {
-      // One click runs up to 12 bounded requests (60 posts); more can continue explicitly.
-      for (let batch = 0; batch < 12; batch++) {
-        const res = await api.aiFeedbackDrafts(boardId, { ...scope, postIds: pending }, controller.signal);
-        if (controller.signal.aborted) return;
-        if (!total) total = res.totalCount;
-        const rows = res.drafts.map((d) => ({ ...d, selected: false, itemPrompt: "", applied: false }));
-        const replace = first && !resume;
-        setDrafts((prev) => replace ? rows : [...prev, ...rows.filter((d) => !prev.some((p) => p.postId === d.postId))]);
-        generated += rows.length;
-        first = false;
-        setDraftScope(sections.find((section) => section.id === scope.sectionId)?.title ?? "전체 보드");
-        missing.push(...(res.missingPostIds ?? []));
-        pending = res.remainingPostIds ?? [];
-        setFeedbackResume({ scope, ids: [...new Set([...pending, ...missing])], total });
-        setNotice(`대상 ${total}개 중 초안 ${generated}개 생성 · 남은 글 ${pending.length + missing.length}개`);
-        if (!pending.length) break;
-      }
+      const result = await runFeedbackBatches({
+        request: (postIds) => api.aiFeedbackDrafts(boardId, { ...scope, postIds }, controller.signal),
+        signal: controller.signal,
+        initialIds: resume ? feedbackResume!.ids : undefined,
+        initialTotal: total,
+        initialUnavailable: unavailable,
+        onBatch: (progress) => {
+          total = progress.total;
+          outstanding = progress.outstanding;
+          unavailable = progress.unavailable;
+          const rows = progress.drafts.map((d) => ({ ...d, selected: false, itemPrompt: "", applied: false }));
+          const replace = first && !resume;
+          setDrafts((prev) => replace ? rows : [...prev, ...rows.filter((d) => !prev.some((p) => p.postId === d.postId))]);
+          generated += rows.length;
+          first = false;
+          setDraftScope(sections.find((section) => section.id === scope.sectionId)?.title ?? "전체 보드");
+          setFeedbackResume(outstanding.length ? { scope, ids: outstanding, total, unavailable } : null);
+          setNotice(`대상 ${total}개 중 초안 ${generated}개 생성 · 남은 글 ${outstanding.length}개${unavailable ? ` · 상태 변경 ${unavailable}개` : ""}`);
+        },
+      });
       if (controller.signal.aborted) return;
-      const outstanding = [...new Set([...(pending ?? []), ...missing])];
-      setFeedbackResume(outstanding.length ? { scope, ids: outstanding, total } : null);
-      setNotice(outstanding.length
-        ? `초안 ${generated}개를 만들었어요. 누락·남은 글 ${outstanding.length}개는 이어서 생성할 수 있어요. 확인한 댓글만 선택해 주세요.`
-        : `초안 ${generated}개를 만들었어요. 확인한 댓글만 선택해 주세요.`);
+      outstanding = result.outstanding;
+      unavailable = result.unavailable;
+      setFeedbackResume(outstanding.length ? { scope, ids: outstanding, total, unavailable } : null);
+      setNotice(`대상 ${total}개 중 초안 ${generated}개 생성 완료.${outstanding.length ? ` 누락 ${outstanding.length}개는 이어서 생성할 수 있어요.` : ""}${unavailable ? ` 상태가 바뀐 글 ${unavailable}개는 제외했어요.` : ""} 확인한 댓글만 선택해 주세요.`);
     } catch (err) {
       if (controller.signal.aborted) return;
-      const outstanding = [...new Set([...(pending ?? []), ...missing])];
-      if (outstanding.length) setFeedbackResume({ scope, ids: outstanding, total });
+      if (outstanding.length) setFeedbackResume({ scope, ids: outstanding, total, unavailable });
       setError(friendlyAiError(err, "개별 피드백 초안 생성에 실패했습니다."));
-      if (generated) setNotice(`이미 만든 초안 ${generated}개는 보존했어요. 남은 글은 다시 생성할 수 있어요.`);
+      if (generated) setNotice(`이미 만든 초안 ${generated}개는 보존했어요. 남은 글 ${outstanding.length}개는 이어서 생성할 수 있어요.`);
     } finally {
       if (draftRun.current === controller) draftRun.current = null;
       if (!controller.signal.aborted) setDraftBusy(false);
@@ -323,25 +325,24 @@ export function AiClassroomModal({
     setError(null);
     setNotice(null);
     setApplyBusy(true);
+    let appliedCount = 0;
     try {
-      const res = await api.aiFeedbackApply(boardId, {
-        authorName: authorName.trim() || "선생님",
-        items: chosen,
-      });
-      const appliedIds = new Set(res.comments.map((c) => c.postId));
-      setNotice(res.createdCount === chosen.length
-        ? `${res.createdCount}개 글에 댓글을 등록했어요.`
-        : `선택한 ${chosen.length}개 중 ${res.createdCount}개에 등록했어요. 남은 글의 게시 상태를 확인해 주세요.`);
-      setDrafts((prev) =>
-        prev.map((d) =>
-          appliedIds.has(d.postId) ? { ...d, applied: true, selected: false } : d,
-        ),
-      );
-      await onAppliedComments?.();
+      const count = await applyFeedbackBatches(chosen,
+        items => api.aiFeedbackApply(boardId, { authorName: authorName.trim() || "선생님", items }),
+        ids => {
+          const appliedIds = new Set(ids);
+          appliedCount += ids.length;
+          setDrafts(prev => prev.map(d => appliedIds.has(d.postId) ? { ...d, applied: true, selected: false } : d));
+          setNotice(`선택한 ${chosen.length}개 중 ${appliedCount}개 댓글 등록 중…`);
+        });
+      setNotice(count === chosen.length
+        ? `${count}개 글에 댓글을 등록했어요.`
+        : `선택한 ${chosen.length}개 중 ${count}개에 등록했어요. 남은 글의 게시 상태를 확인해 주세요.`);
     } catch (err) {
-      setError(friendlyAiError(err, "일괄 댓글 등록에 실패했습니다."));
+      setError(friendlyAiError(err, "일괄 댓글 등록에 실패했습니다.") + " 중단된 묶음은 실제 등록 여부를 확인한 뒤 다시 시도해 주세요.");
+      if (appliedCount) setNotice(`확인된 댓글 ${appliedCount}개는 등록됐어요.`);
     } finally {
-      setApplyBusy(false);
+      try { await onAppliedComments?.(); } finally { setApplyBusy(false); }
     }
   }
 
@@ -689,7 +690,7 @@ export function AiClassroomModal({
                           <input
                             type="checkbox"
                             checked={row.selected}
-                            disabled={row.applied}
+                            disabled={row.applied || applyBusy}
                             onChange={(e) =>
                               setDrafts((prev) =>
                                 prev.map((d) =>

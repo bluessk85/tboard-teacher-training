@@ -325,6 +325,7 @@ aiRoutes.post("/admin/boards/:id/ai/feedback-drafts", requireOwner, async (c) =>
       posts = posts.filter((post) => !commented.has(post.id));
     }
     if (!posts.length) {
+      if (explicitIds?.size) return c.json({ drafts: [], model: "", analyzedCount: 0, totalCount: 0, remainingPostIds: [], missingPostIds: [] });
       return c.json({ error: "피드백을 생성할 포스트가 없습니다. 게시 상태·범위·댓글 여부를 확인해 주세요.", code: "no_posts" }, 400);
     }
     // Each HTTP request has a small independent batch. The UI continues remaining IDs, preserving prior drafts.
@@ -369,7 +370,8 @@ aiRoutes.post("/admin/boards/:id/ai/feedback-apply", requireOwner, async (c) => 
         },
     );
   const authorName = (body.authorName || "선생님").trim().slice(0, 64) || "선생님";
-  const items = Array.isArray(body.items) ? body.items.slice(0, 40) : [];
+  const items = Array.isArray(body.items) ? body.items : [];
+  if (items.length > 40) return c.json({ error: "한 요청의 댓글 등록 한도를 초과했어요. 화면을 새로고침하여 다시 시도해 주세요.", code: "batch_too_large" }, 400);
   if (items.length === 0) {
     return c.json({ error: "적용할 피드백이 없습니다." }, 400);
   }
